@@ -5,15 +5,19 @@ import type {
   CashierProfile,
   Category,
   CustomerOrder,
+  CustomerOrderHistory,
+  CustomerBlock,
   CustomerOrderTracking,
   CustomerSession,
   MenuCategory,
+  MenuProductPage,
   MenuProduct,
   MenuProductRequest,
   OrderStatus,
-  OrderRequestItem,
   PlaceOrderRequest,
   Product,
+  ProductOption,
+  InventoryProduct,
   ProductAvailability,
   UserRole,
 } from '../../domain/models'
@@ -96,6 +100,9 @@ function toReadableError(error: unknown, fallback: string): Error {
       error.response.status,
     )
   }
+  if (error instanceof Error && error.message.trim() !== '') {
+    return new HttpApiError(error.message)
+  }
   return new Error(fallback)
 }
 
@@ -115,12 +122,17 @@ export class HttpCafeteriaGateway implements CafeteriaGateway {
     }
   }
 
-  async loginKiosk(): Promise<CustomerSession> {
+  async loginWithGoogle(credential: string): Promise<CustomerSession> {
     try {
-      const response = await api.post<AuthResponse>('/api/auth/kiosk')
+      const response = await api.post<AuthResponse>('/api/auth/google', {
+        credential,
+      })
       return mapSession(response.data)
     } catch (error) {
-      throw toReadableError(error, 'No se pudo iniciar la sesión de pantallas.')
+      throw toReadableError(
+        error,
+        'No se pudo iniciar sesión con Google. Comprueba que el Client ID del frontend y del backend coincidan y que el origen esté autorizado.',
+      )
     }
   }
 
@@ -141,11 +153,11 @@ export class HttpCafeteriaGateway implements CafeteriaGateway {
     }
   }
 
-  async getProducts(token?: string): Promise<Product[]> {
+  async getProducts(token?: string, bloque: CustomerBlock = 'BLOQUE_A'): Promise<Product[]> {
     try {
       const response = await api.get<ProductResponse[]>(
         PRODUCTS_ENDPOINT,
-        token ? { headers: bearer(token) } : undefined,
+        { params: { bloque }, ...(token ? { headers: bearer(token) } : {}) },
       )
       return response.data.map(mapProduct)
     } catch (error) {
@@ -153,11 +165,11 @@ export class HttpCafeteriaGateway implements CafeteriaGateway {
     }
   }
 
-  async getCategories(token?: string): Promise<Category[]> {
+  async getCategories(token?: string, bloque: CustomerBlock = 'BLOQUE_A'): Promise<Category[]> {
     try {
       const response = await api.get<CategoryResponse[]>(
         CATEGORIES_ENDPOINT,
-        token ? { headers: bearer(token) } : undefined,
+        { params: { bloque }, ...(token ? { headers: bearer(token) } : {}) },
       )
       return response.data.map((category) => ({
         id: String(category.id),
@@ -168,8 +180,8 @@ export class HttpCafeteriaGateway implements CafeteriaGateway {
     }
   }
 
-  async getFeaturedProducts(token?: string): Promise<Product[]> {
-    return this.getProducts(token)
+  async getFeaturedProducts(token: string | undefined, bloque: CustomerBlock): Promise<Product[]> {
+    return this.getProducts(token, bloque)
   }
 
   async getCashierOrders(token: string): Promise<CashierOrder[]> {
@@ -216,26 +228,24 @@ export class HttpCafeteriaGateway implements CafeteriaGateway {
     }
   }
 
-  async confirmCashPayment(token: string, orderId: number): Promise<CashierOrder> {
+  async getMenuProducts(
+    token: string,
+    page: number,
+    search: string,
+    categoryId: number | null,
+  ): Promise<MenuProductPage> {
     try {
-      const response = await api.post<CashierOrderResponse>(
-        `/api/cajero/pedidos/${orderId}/confirmar-pago`,
-        {},
-        { headers: bearer(token) },
-      )
-      return mapCashierOrder(response.data)
-    } catch (error) {
-      throw toReadableError(error, 'No se pudo confirmar el pago en efectivo.')
-    }
-  }
-
-  async getMenuProducts(token: string): Promise<MenuProduct[]> {
-    try {
-      const response = await api.get<MenuProductResponse[]>(
+      const response = await api.get<MenuProductPageResponse>(
         '/api/cajero/menu/products',
-        { headers: bearer(token) },
+        {
+          headers: bearer(token),
+          params: { page, search, categoryId: categoryId ?? 0 },
+        },
       )
-      return response.data.map(mapMenuProduct)
+      return {
+        ...response.data,
+        content: response.data.content.map(mapMenuProduct),
+      }
     } catch (error) {
       throw toReadableError(error, 'No se pudieron cargar los productos del menú.')
     }
@@ -250,21 +260,56 @@ export class HttpCafeteriaGateway implements CafeteriaGateway {
       return response.data.map((category) => ({
         id: category.id,
         name: category.name,
+        productCount: category.productCount,
       }))
     } catch (error) {
       throw toReadableError(error, 'No se pudieron cargar las categorías del menú.')
     }
   }
 
+  async adjustInventory(
+    token: string,
+    productId: string,
+    stock: number,
+    reason: string,
+  ): Promise<InventoryProduct> {
+    try {
+      const response = await api.patch<{
+        productId: number
+        productName: string
+        stock: number
+        available: boolean
+      }>(
+        `/api/admin/inventory/products/${productId}`,
+        { stock, reason },
+        { headers: bearer(token) },
+      )
+      return {
+        productId: String(response.data.productId),
+        productName: response.data.productName,
+        stock: response.data.stock,
+        available: response.data.available,
+      }
+    } catch (error) {
+      throw toReadableError(error, 'No se pudo actualizar el inventario.')
+    }
+  }
+
   async createMenuProduct(
     token: string,
     request: MenuProductRequest,
+    image: File,
   ): Promise<MenuProduct> {
     try {
+      const formData = new FormData()
+      formData.append('product', new Blob([JSON.stringify(toMenuProductRequest(request))], {
+        type: 'application/json',
+      }))
+      formData.append('image', image)
       const response = await api.post<MenuProductResponse>(
         '/api/cajero/menu/products',
-        toMenuProductRequest(request),
-        { headers: bearer(token) },
+        formData,
+        { headers: { ...bearer(token), 'Content-Type': 'multipart/form-data' } },
       )
       return mapMenuProduct(response.data)
     } catch (error) {
@@ -301,20 +346,12 @@ export class HttpCafeteriaGateway implements CafeteriaGateway {
 
   async placeOrder(
     token: string | undefined,
-    request: PlaceOrderRequest | OrderRequestItem[],
+    request: PlaceOrderRequest,
   ): Promise<CustomerOrder> {
     try {
-      const body: PlaceOrderRequest = Array.isArray(request)
-        ? {
-            items: request,
-            serviceMode: 'COMER_AQUI',
-            paymentMethod: 'EFECTIVO',
-            totalAmount: 0,
-          }
-        : request
       const response = await api.post<OrderResponse>(
         '/api/orders',
-        body,
+        request,
         token && isJwtToken(token) ? { headers: bearer(token) } : undefined,
       )
       return mapOrder(response.data)
@@ -362,6 +399,19 @@ export class HttpCafeteriaGateway implements CafeteriaGateway {
       throw toReadableError(error, 'No se pudo consultar el estado del pedido.')
     }
   }
+
+  async getCustomerOrderHistory(token: string): Promise<CustomerOrderHistory[]> {
+    try {
+      const response = await api.get<PedidoClienteResponse[]>(
+        '/api/orders/cliente/historial',
+        { headers: bearer(token) },
+      )
+      return response.data.map(mapCustomerOrder)
+    } catch (error) {
+      throw toReadableError(error, 'No se pudo cargar el historial de pedidos.')
+    }
+  }
+
 }
 
 type CategoryResponse = {
@@ -408,6 +458,7 @@ type CashierOrderResponse = {
 type MenuCategoryResponse = {
   id: number
   name: string
+  productCount: number
 }
 
 type MenuProductResponse = {
@@ -420,6 +471,24 @@ type MenuProductResponse = {
   imageUrl: string
   featured: boolean
   available?: boolean
+  stock: number
+  options: ProductOptionResponse[]
+}
+
+type MenuProductPageResponse = {
+  content: MenuProductResponse[]
+  page: number
+  size: number
+  totalElements: number
+  totalPages: number
+}
+
+type ProductOptionResponse = {
+  id: number
+  group: string
+  name: string
+  additionalPrice: number
+  required: boolean
 }
 
 type ProductResponse = {
@@ -430,6 +499,8 @@ type ProductResponse = {
   imageUrl: string
   category: CategoryResponse
   available?: boolean
+  stock: number
+  options: ProductOptionResponse[]
 }
 
 type OrderResponse = {
@@ -442,9 +513,44 @@ type OrderResponse = {
     unitPrice: number
     quantity: number
     subtotal: number
+    options: string[]
   }[]
   totalAmount: number
   createdAt: string
+}
+
+type PedidoClienteResponse = {
+  id: number
+  ticket: string
+  estado: OrderStatus
+  bloque: string
+  creadoEn: string
+  total: number
+  productos: {
+    nombre: string
+    cantidad: number
+    precioUnitario: number
+    subtotal: number
+    opciones: string[]
+  }[]
+}
+
+function mapCustomerOrder(pedido: PedidoClienteResponse): CustomerOrderHistory {
+  return {
+    id: String(pedido.id),
+    ticket: pedido.ticket,
+    status: pedido.estado,
+    block: pedido.bloque,
+    createdAt: pedido.creadoEn,
+    total: Number(pedido.total),
+    items: pedido.productos.map((producto) => ({
+      name: producto.nombre,
+      quantity: producto.cantidad,
+      unitPrice: Number(producto.precioUnitario),
+      subtotal: Number(producto.subtotal),
+      options: producto.opciones,
+    })),
+  }
 }
 
 function mapSession(response: AuthResponse): CustomerSession {
@@ -486,9 +592,11 @@ function mapMenuProduct(product: MenuProductResponse): MenuProduct {
     price: Number(product.price),
     category: product.category,
     categoryId: product.categoryId,
-    imageUrl: product.imageUrl,
+    imageUrl: resolveImageUrl(product.imageUrl),
     featured: product.featured,
-    available: product.available !== false,
+    available: product.available === true,
+    stock: product.stock,
+    options: product.options.map(mapProductOption),
   }
 }
 
@@ -496,6 +604,7 @@ function toMenuProductRequest(request: MenuProductRequest) {
   return {
     name: request.name,
     categoryId: request.categoryId,
+    description: request.description,
     price: request.price,
     featured: request.featured,
   }
@@ -508,9 +617,26 @@ function mapProduct(product: ProductResponse): Product {
     description: product.description,
     price: Number(product.price),
     category: product.category.name,
-    imageUrl: product.imageUrl,
+    imageUrl: resolveImageUrl(product.imageUrl),
     featured: true,
-    available: product.available !== false,
+    available: product.available === true,
+    stock: product.stock,
+    options: product.options.map(mapProductOption),
+  }
+}
+
+function resolveImageUrl(imageUrl: string) {
+  if (!imageUrl.startsWith('/')) return imageUrl
+  return `${API_BASE_URL}${imageUrl}`
+}
+
+function mapProductOption(option: ProductOptionResponse): ProductOption {
+  return {
+    id: option.id,
+    group: option.group,
+    name: option.name,
+    additionalPrice: Number(option.additionalPrice),
+    required: option.required,
   }
 }
 
@@ -525,6 +651,7 @@ function mapOrder(order: OrderResponse): CustomerOrder {
       unitPrice: Number(item.unitPrice),
       quantity: item.quantity,
       subtotal: Number(item.subtotal),
+      options: item.options,
     })),
     total: Number(order.totalAmount),
     createdAt: order.createdAt,

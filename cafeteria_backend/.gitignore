@@ -1,6 +1,9 @@
 HELP.md
 .env
 .env.*
+uploads/
+backups/
+logs/
 .gradle
 build/
 !gradle/wrapper/gradle-wrapper.jar

@@ -1,4 +1,4 @@
-package com.cafeteria.cafeteria_unifranz.Infraestructure.Web.Controller;
+package com.cafeteria.cafeteria_unifranz.infrastructure.web.controllers;
 
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -13,7 +13,8 @@ import jakarta.validation.Valid;
 import com.cafeteria.cafeteria_unifranz.application.dto.AuthenticatedUser;
 import com.cafeteria.cafeteria_unifranz.application.dto.ProductAvailabilityRequest;
 import com.cafeteria.cafeteria_unifranz.application.dto.ProductAvailabilityResponse;
-import com.cafeteria.cafeteria_unifranz.application.service.CatalogService;
+import com.cafeteria.cafeteria_unifranz.application.services.CatalogService;
+import com.cafeteria.cafeteria_unifranz.application.services.AuditLogService;
 
 @RestController
 @RequestMapping("/api/cajero/menu/products")
@@ -21,9 +22,11 @@ import com.cafeteria.cafeteria_unifranz.application.service.CatalogService;
 public class CashierProductAvailabilityController {
 
     private final CatalogService catalogService;
+    private final AuditLogService auditLog;
 
-    public CashierProductAvailabilityController(CatalogService catalogService) {
+    public CashierProductAvailabilityController(CatalogService catalogService, AuditLogService auditLog) {
         this.catalogService = catalogService;
+        this.auditLog = auditLog;
     }
 
     @PatchMapping("/{id}/availability")
@@ -31,6 +34,10 @@ public class CashierProductAvailabilityController {
             @PathVariable Long id,
             @Valid @RequestBody ProductAvailabilityRequest request,
             @AuthenticationPrincipal AuthenticatedUser cajero) {
-        return catalogService.changeAvailability(id, request.available(), cajero.email());
+        ProductAvailabilityResponse updated =
+                catalogService.changeAvailability(id, request.available(), cajero.email());
+        auditLog.record(cajero.email(), "CAMBIAR_DISPONIBILIDAD_PRODUCTO",
+                "Disponibilidad del producto " + id + " actualizada.");
+        return updated;
     }
 }

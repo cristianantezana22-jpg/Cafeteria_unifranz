@@ -1,4 +1,4 @@
-package com.cafeteria.cafeteria_unifranz.Infraestructure.Web.Config;
+package com.cafeteria.cafeteria_unifranz.infrastructure.web.config;
 
 import java.util.List;
 
@@ -22,7 +22,7 @@ import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
-import com.cafeteria.cafeteria_unifranz.application.service.TokenService;
+import com.cafeteria.cafeteria_unifranz.application.services.TokenService;
 
 @Configuration
 @EnableMethodSecurity
@@ -41,13 +41,16 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers("/error").permitAll()
                         .requestMatchers(HttpMethod.POST,
-                                "/api/auth/login", "/api/auth/register", "/api/auth/kiosk")
+                                "/api/auth/login", "/api/auth/google", "/api/auth/register")
                                 .permitAll()
                         .requestMatchers(HttpMethod.GET,
                                 "/api/products", "/api/products/**",
                                 "/api/categories", "/api/categories/**",
                                 "/api/productos", "/api/productos/**",
-                                "/api/categorias", "/api/categorias/**").permitAll()
+                                "/api/categorias", "/api/categorias/**",
+                                "/uploads/**").permitAll()
+                        .requestMatchers(HttpMethod.GET,
+                                "/api/orders/cliente/**", "/api/pedidos/cliente/**").authenticated()
                         .requestMatchers("/error").permitAll()
                         .requestMatchers(HttpMethod.POST,
                                 "/api/orders", "/api/orders/**",

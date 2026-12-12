@@ -39,6 +39,7 @@ export interface CafeteriaGateway {
   createMenuProduct: (
     token: string,
     request: MenuProductRequest,
+    image: File,
   ) => Promise<MenuProduct>
   updateMenuProduct: (
     token: string,

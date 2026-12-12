@@ -27,6 +27,8 @@ export function RegisterForm() {
           type="text"
           autoComplete="name"
           maxLength={120}
+          minLength={1}
+          aria-required="true"
           value={name}
           onChange={(event) => setName(event.target.value)}
           required
@@ -38,6 +40,7 @@ export function RegisterForm() {
           type="email"
           autoComplete="email"
           maxLength={150}
+          pattern="^[^\s@]+@[^\s@]+\.[^\s@]+$"
           value={email}
           onChange={(event) => setEmail(event.target.value)}
           required
@@ -49,10 +52,16 @@ export function RegisterForm() {
           type="password"
           autoComplete="new-password"
           minLength={8}
+          pattern="(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])(?=.*[^A-Za-z0-9\s]).{8,}"
           value={password}
           onChange={(event) => setPassword(event.target.value)}
           required
+          descriptionId="register-password-help"
         />
+        <p id="register-password-help" className="password-help">
+          La contraseña debe tener al menos 8 caracteres e incluir una mayúscula,
+          una minúscula, un número y un símbolo.
+        </p>
 
         <label htmlFor="register-confirm-password">Confirmar contraseña</label>
         <input
@@ -60,6 +69,7 @@ export function RegisterForm() {
           type="password"
           autoComplete="new-password"
           minLength={8}
+          pattern="(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])(?=.*[^A-Za-z0-9\s]).{8,}"
           value={confirmPassword}
           onChange={(event) => setConfirmPassword(event.target.value)}
           required

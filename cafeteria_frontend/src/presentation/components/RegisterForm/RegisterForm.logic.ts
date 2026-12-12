@@ -16,6 +16,21 @@ export function useRegisterForm() {
     event.preventDefault()
     setError('')
 
+    if (!name.trim()) {
+      setError('El nombre es obligatorio.')
+      return
+    }
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      setError('Ingresa un correo electrónico válido.')
+      return
+    }
+
+    if (!/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9\s]).{8,}$/.test(password)) {
+      setError('La contraseña debe tener 8 caracteres e incluir mayúscula, minúscula, número y símbolo.')
+      return
+    }
+
     if (password !== confirmPassword) {
       setError('Las contraseñas no coinciden.')
       return
@@ -23,7 +38,7 @@ export function useRegisterForm() {
 
     setIsLoading(true)
     try {
-      await registerCustomer(name.trim(), email.trim(), password)
+      await registerCustomer(name.trim(), email.trim().toLowerCase(), password)
       await navigate({ to: '/cliente' })
     } catch (error) {
       setError(
