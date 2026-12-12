@@ -1,4 +1,4 @@
-package com.cafeteria.cafeteria_unifranz.Domain;
+package com.cafeteria.cafeteria_unifranz.domain;
 
 import java.math.BigDecimal;
 

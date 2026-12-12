@@ -12,6 +12,8 @@ export function getRolePath(role: UserRole) {
       return '/admin' as const
     case 'PANTALLA':
       return '/pantallas' as const
+    default:
+      throw new Error('Rol de usuario no compatible.')
   }
 }
 

@@ -1,4 +1,4 @@
-import { CashierBoard } from '../components/CashierBoard/CashierBoard'
+import { CashierBoard } from '../components/PanelCajero/PanelCajero'
 
 export function CashierView() {
   return <CashierBoard />

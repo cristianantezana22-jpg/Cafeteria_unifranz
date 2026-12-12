@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import type {
   MenuCategory,
   MenuProduct,
@@ -12,12 +12,14 @@ import {
   updateMenuProduct,
 } from '../../infrastructure/api/cafeteria'
 import { useRealtimeEvents } from '../hooks/useRealtimeEvents'
+import { ThemeToggle } from '../components/AlternarTema/AlternarTema'
 import './cashier-menu-view.css'
 import './cashier-menu-availability.css'
 
 type Section = 'menu' | 'categories'
 type MenuForm = {
   name: string
+  description: string
   categoryId: string
   price: string
   featured: boolean
@@ -29,13 +31,10 @@ type CashierMenuViewProps = {
 
 const emptyForm: MenuForm = {
   name: '',
+  description: '',
   categoryId: '',
   price: '',
   featured: false,
-}
-
-function formatPrice(price: number) {
-  return `Bs ${price.toFixed(2)}`
 }
 
 function isSessionExpired(error: unknown) {
@@ -54,6 +53,9 @@ export function CashierMenuView({ onBackToOrders, onLogout }: CashierMenuViewPro
   const [categories, setCategories] = useState<MenuCategory[]>([])
   const [search, setSearch] = useState('')
   const [categoryFilter, setCategoryFilter] = useState('all')
+  const [page, setPage] = useState(0)
+  const [totalPages, setTotalPages] = useState(0)
+  const [totalElements, setTotalElements] = useState(0)
   const [isLoading, setIsLoading] = useState(true)
   const [isFormOpen, setIsFormOpen] = useState(false)
   const [editingProduct, setEditingProduct] = useState<MenuProduct | null>(null)
@@ -63,15 +65,29 @@ export function CashierMenuView({ onBackToOrders, onLogout }: CashierMenuViewPro
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
 
-  async function loadMenu(silent = false) {
+  async function loadMenu(
+    silent = false,
+    currentPage = page,
+    currentSearch = search,
+    currentCategoryFilter = categoryFilter,
+  ) {
     if (!silent) setIsLoading(true)
     setError('')
     try {
-      const [menuProducts, menuCategories] = await Promise.all([
-        getMenuProducts(),
+      const [menuPage, menuCategories] = await Promise.all([
+        getMenuProducts(
+          currentPage,
+          currentSearch,
+          currentCategoryFilter === 'all' ? null : Number(currentCategoryFilter),
+        ),
         getMenuCategories(),
       ])
-      setProducts(menuProducts)
+      setProducts(menuPage.content)
+      setTotalElements(menuPage.totalElements)
+      setTotalPages(menuPage.totalPages)
+      if (menuPage.totalPages > 0 && currentPage >= menuPage.totalPages) {
+        setPage(menuPage.totalPages - 1)
+      }
       setCategories(menuCategories)
     } catch (loadError) {
       if (isSessionExpired(loadError)) {
@@ -85,31 +101,19 @@ export function CashierMenuView({ onBackToOrders, onLogout }: CashierMenuViewPro
   }
 
   useEffect(() => {
-    void loadMenu()
-  }, [])
+    void loadMenu(false, page, search, categoryFilter)
+  }, [page, search, categoryFilter])
 
   useRealtimeEvents({
-    'products-changed': () => void loadMenu(true),
-    reconnected: () => void loadMenu(true),
+    'products-changed': () => void loadMenu(true, page, search, categoryFilter),
+    reconnected: () => void loadMenu(true, page, search, categoryFilter),
   })
-
-  const filteredProducts = useMemo(() => {
-    const normalizedSearch = search.trim().toLocaleLowerCase()
-    return products.filter((product) => {
-      const matchesSearch =
-        !normalizedSearch ||
-        product.name.toLocaleLowerCase().includes(normalizedSearch) ||
-        product.category.toLocaleLowerCase().includes(normalizedSearch)
-      const matchesCategory =
-        categoryFilter === 'all' || String(product.categoryId) === categoryFilter
-      return matchesSearch && matchesCategory
-    })
-  }, [categoryFilter, products, search])
 
   function openEditForm(product: MenuProduct) {
     setEditingProduct(product)
     setForm({
       name: product.name,
+      description: product.description,
       categoryId: String(product.categoryId),
       price: String(product.price),
       featured: product.featured,
@@ -125,6 +129,7 @@ export function CashierMenuView({ onBackToOrders, onLogout }: CashierMenuViewPro
     setError('')
     const request: MenuProductRequest = {
       name: form.name.trim(),
+      description: form.description.trim(),
       categoryId: Number(form.categoryId),
       price: Number(form.price),
       featured: form.featured,
@@ -173,11 +178,10 @@ export function CashierMenuView({ onBackToOrders, onLogout }: CashierMenuViewPro
           <span className="cashier-menu-brand-mark">C</span>
           <span>
             <strong>CAFETERÍA</strong>
-            <small>UNIFRANZ · CAJA</small>
+            <span>UNIFRANZ · CAJA</span>
           </span>
         </div>
 
-        <div className="cashier-menu-nav-label">CAJA</div>
         <nav className="cashier-menu-navigation" aria-label="Navegación de caja">
           <button className="cashier-menu-nav-item" onClick={onBackToOrders} type="button">
             <span aria-hidden="true">▤</span>
@@ -211,7 +215,6 @@ export function CashierMenuView({ onBackToOrders, onLogout }: CashierMenuViewPro
             </span>
             <span className="cashier-menu-profile-copy">
               <strong>{session?.customer.name ?? 'Cajero'}</strong>
-              <small>Cajero</small>
             </span>
           </div>
           <button className="cashier-menu-logout" onClick={onLogout} type="button">
@@ -223,23 +226,16 @@ export function CashierMenuView({ onBackToOrders, onLogout }: CashierMenuViewPro
 
       <section className="cashier-menu-main">
         <header className="cashier-menu-topbar">
-          <div className="cashier-menu-breadcrumb">Caja <span>/</span> Gestión del menú</div>
+          <div className="cashier-menu-breadcrumb">Caja <span>/</span> Menú</div>
           <div className="cashier-menu-topbar-date">
-            <span className="cashier-menu-status-dot" />
-            Sistema activo
+            <ThemeToggle />
           </div>
         </header>
 
         <div className="cashier-menu-content">
           <div className="cashier-menu-page-heading">
             <div>
-              <p className="cashier-menu-eyebrow">GESTIÓN DE CAJA</p>
-              <h1>{section === 'menu' ? 'Gestión del menú' : 'Categorías'}</h1>
-              <p className="cashier-menu-page-subtitle">
-                {section === 'menu'
-                  ? 'Administra la disponibilidad de los productos en tu cafetería.'
-                  : 'Consulta las categorías disponibles para organizar el menú.'}
-              </p>
+              <h1>{section === 'menu' ? 'Menú' : 'Categorías'}</h1>
             </div>
           </div>
 
@@ -255,20 +251,17 @@ export function CashierMenuView({ onBackToOrders, onLogout }: CashierMenuViewPro
             <article className="cashier-menu-stat-card">
               <span className="cashier-menu-stat-icon stat-icon-violet">▦</span>
               <span className="cashier-menu-stat-label">PRODUCTOS EN MENÚ</span>
-              <strong>{products.length}</strong>
-              <small>Productos registrados</small>
+              <strong>{totalElements}</strong>
             </article>
             <article className="cashier-menu-stat-card">
               <span className="cashier-menu-stat-icon stat-icon-peach">◫</span>
               <span className="cashier-menu-stat-label">CATEGORÍAS</span>
               <strong>{categories.length}</strong>
-              <small>Grupos disponibles</small>
             </article>
             <article className="cashier-menu-stat-card">
               <span className="cashier-menu-stat-icon stat-icon-green">✦</span>
               <span className="cashier-menu-stat-label">MENÚ DESTACADO</span>
               <strong>{products.filter((product) => product.featured).length}</strong>
-              <small>Productos del día</small>
             </article>
           </div>
 
@@ -277,25 +270,38 @@ export function CashierMenuView({ onBackToOrders, onLogout }: CashierMenuViewPro
               <div className="cashier-menu-panel-heading">
                 <div>
                   <h2>Productos</h2>
-                  <p>Consulta y gestiona la disponibilidad de los productos.</p>
                 </div>
-                <span className="cashier-menu-results-count">{filteredProducts.length} productos</span>
+                <span className="cashier-menu-results-count">{totalElements} productos</span>
               </div>
               <div className="cashier-menu-toolbar">
                 <label className="cashier-menu-search">
                   <span aria-hidden="true">⌕</span>
                   <input
                     aria-label="Buscar productos"
-                    onChange={(event) => setSearch(event.target.value)}
+                    onChange={(event) => {
+                      setSearch(event.target.value)
+                      setPage(0)
+                    }}
                     placeholder="Buscar producto..."
                     value={search}
+                  />
+                </label>
+                <label>
+                  Descripción
+                  <input
+                    maxLength={500}
+                    onChange={(event) => setForm({ ...form, description: event.target.value })}
+                    value={form.description}
                   />
                 </label>
                 <label className="cashier-menu-filter">
                   <span>Filtrar por</span>
                   <select
                     aria-label="Filtrar por categoría"
-                    onChange={(event) => setCategoryFilter(event.target.value)}
+                    onChange={(event) => {
+                      setCategoryFilter(event.target.value)
+                      setPage(0)
+                    }}
                     value={categoryFilter}
                   >
                     <option value="all">Todas las categorías</option>
@@ -308,15 +314,11 @@ export function CashierMenuView({ onBackToOrders, onLogout }: CashierMenuViewPro
 
               {isLoading ? (
                 <div className="cashier-menu-empty-state">Cargando productos...</div>
-              ) : filteredProducts.length === 0 ? (
+              ) : products.length === 0 ? (
                 <div className="cashier-menu-empty-state">
                   <span className="cashier-menu-empty-icon">▦</span>
                   <strong>{products.length ? 'No encontramos productos' : 'Tu menú está vacío'}</strong>
-                  <p>
-                    {products.length
-                      ? 'Prueba con otra búsqueda o categoría.'
-                      : 'No hay productos disponibles actualmente.'}
-                  </p>
+                  {products.length > 0 && <p>Sin resultados. Ajusta la búsqueda.</p>}
                 </div>
               ) : (
                 <div className="cashier-menu-table-wrap">
@@ -326,12 +328,13 @@ export function CashierMenuView({ onBackToOrders, onLogout }: CashierMenuViewPro
                         <th>PRODUCTO</th>
                         <th>CATEGORÍA</th>
                         <th>PRECIO</th>
+                        <th>STOCK</th>
                         <th>ESTADO</th>
                         <th className="cashier-menu-actions-heading">ACCIONES</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {filteredProducts.map((product) => (
+                      {products.map((product) => (
                         <tr key={product.id}>
                           <td>
                             <div className="cashier-menu-product-cell">
@@ -342,7 +345,8 @@ export function CashierMenuView({ onBackToOrders, onLogout }: CashierMenuViewPro
                             </div>
                           </td>
                           <td><span className="cashier-menu-category-tag">{product.category}</span></td>
-                          <td className="cashier-menu-price">{formatPrice(product.price)}</td>
+                          <td className="cashier-menu-price">Bs {product.price.toFixed(2)}</td>
+                          <td>{product.stock}</td>
                           <td>
                             <span
                               className={
@@ -354,8 +358,10 @@ export function CashierMenuView({ onBackToOrders, onLogout }: CashierMenuViewPro
                               }
                             >
                               <span />
-                              {product.available === false
-                                ? 'Inactivo'
+                              {product.stock === 0
+                                ? 'Sin stock'
+                                : product.available === false
+                                  ? 'Inactivo'
                                 : product.featured
                                   ? 'Destacado'
                                   : 'Disponible'}
@@ -398,13 +404,43 @@ export function CashierMenuView({ onBackToOrders, onLogout }: CashierMenuViewPro
                   </table>
                 </div>
               )}
+              {totalPages > 0 && (
+                <nav className="cashier-menu-pagination" aria-label="Paginación del menú">
+                  <button
+                    className="cashier-menu-secondary-button"
+                    type="button"
+                    disabled={page === 0}
+                    onClick={() => setPage((current) => Math.max(0, current - 1))}
+                  >
+                    Anterior
+                  </button>
+                  {Array.from({ length: totalPages }, (_, index) => (
+                    <button
+                      className={`cashier-menu-page-number${page === index ? ' is-active' : ''}`}
+                      key={index}
+                      type="button"
+                      aria-current={page === index ? 'page' : undefined}
+                      onClick={() => setPage(index)}
+                    >
+                      {index + 1}
+                    </button>
+                  ))}
+                  <button
+                    className="cashier-menu-secondary-button"
+                    type="button"
+                    disabled={page >= totalPages - 1}
+                    onClick={() => setPage((current) => Math.min(totalPages - 1, current + 1))}
+                  >
+                    Siguiente
+                  </button>
+                </nav>
+              )}
             </section>
           ) : (
             <section className="cashier-menu-panel cashier-menu-category-panel">
               <div className="cashier-menu-panel-heading">
                 <div>
                   <h2>Categorías del menú</h2>
-                  <p>Las categorías disponibles para clasificar los productos.</p>
                 </div>
                 <span className="cashier-menu-results-count">{categories.length} categorías</span>
               </div>
@@ -415,10 +451,7 @@ export function CashierMenuView({ onBackToOrders, onLogout }: CashierMenuViewPro
                       <span className={`cashier-menu-category-icon category-icon-${index % 3}`}>◫</span>
                       <div>
                         <strong>{category.name}</strong>
-                        <span>
-                          {products.filter((product) => product.categoryId === category.id).length}{' '}
-                          productos
-                        </span>
+                        <span>{category.productCount} productos</span>
                       </div>
                     </article>
                   ))}
@@ -446,7 +479,6 @@ export function CashierMenuView({ onBackToOrders, onLogout }: CashierMenuViewPro
           >
             <div className="cashier-menu-modal-heading">
               <div>
-                <p className="cashier-menu-eyebrow">ACTUALIZAR MENÚ</p>
                 <h2 id="cashier-menu-form-title">Editar producto</h2>
               </div>
               <button
@@ -506,7 +538,6 @@ export function CashierMenuView({ onBackToOrders, onLogout }: CashierMenuViewPro
                 />
                 <span>
                   <strong>Producto del día</strong>
-                  <small>Mostrar como parte del menú destacado.</small>
                 </span>
               </label>
               <div className="cashier-menu-form-actions">

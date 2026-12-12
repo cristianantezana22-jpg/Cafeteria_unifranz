@@ -1,6 +1,7 @@
 package com.cafeteria.cafeteria_unifranz.application.dto;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 public record ProductResponse(
         Long id,
@@ -9,5 +10,7 @@ public record ProductResponse(
         BigDecimal price,
         String imageUrl,
         CategoryResponse category,
-        boolean available) {
+        boolean available,
+        int stock,
+        List<ProductOptionResponse> options) {
 }

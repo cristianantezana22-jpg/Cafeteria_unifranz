@@ -1,0 +1,82 @@
+.admin-inventory-panel {
+  display: grid;
+  gap: 18px;
+}
+
+.admin-inventory-notice {
+  border-color: rgba(22, 163, 74, .22);
+  color: #15803d;
+  background: #f0fdf4;
+}
+
+.admin-inventory-filters {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 0 20px 16px;
+}
+
+.admin-inventory-filters .search {
+  max-width: 360px;
+}
+
+.admin-inventory-filters .field {
+  min-width: 220px;
+}
+
+.admin-inventory-stock-control {
+  display: flex;
+  min-width: 180px;
+  gap: 7px;
+}
+
+.admin-inventory-stock-control .input {
+  width: 75px;
+  min-width: 0;
+}
+
+.admin-inventory-stock-control .btn {
+  white-space: nowrap;
+}
+
+.admin-inventory-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  padding: 16px;
+}
+
+.admin-inventory-create .form {
+  display: grid;
+  max-width: none;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.admin-inventory-create .form .btn {
+  align-self: end;
+}
+
+@media (max-width: 700px) {
+  .admin-inventory-filters {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .admin-inventory-filters .search,
+  .admin-inventory-filters .field {
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+  }
+
+  .admin-inventory-create .form {
+    grid-template-columns: 1fr;
+  }
+
+  .admin-inventory-table {
+    min-width: 780px;
+  }
+}

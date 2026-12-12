@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
 import brandLogo from '../assets/pink-paper-logo.svg'
-import { RegisterForm } from '../components/RegisterForm/RegisterForm'
+import { RegisterForm } from '../components/FormularioRegistro/FormularioRegistro'
 
 export const Route = createFileRoute('/registro')({
   component: RegisterView,

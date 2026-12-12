@@ -12,12 +12,12 @@ export function createLoginCustomer(
   }
 }
 
-export function createLoginKiosk(
+export function createLoginWithGoogle(
   gateway: CafeteriaGateway,
   sessions: SessionRepository,
 ) {
-  return async () => {
-    const session = await gateway.loginKiosk()
+  return async (credential: string) => {
+    const session = await gateway.loginWithGoogle(credential)
     sessions.save(session)
     return session
   }

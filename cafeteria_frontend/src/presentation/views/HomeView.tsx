@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import brandLogo from '../assets/pink-paper-logo.svg'
-import { LoginForm } from '../components/LoginForm/LoginForm'
+import { LoginForm } from '../components/FormularioInicioSesion/FormularioInicioSesion'
 
 export function HomeView() {
   return (

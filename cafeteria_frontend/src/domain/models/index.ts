@@ -2,7 +2,6 @@ import type { PaymentMethod } from './Payment'
 
 export type { Category } from './Category'
 export type { PaymentMethod } from './Payment'
-export type { ServiceMode } from './ServiceMode'
 
 export type Customer = {
   id: string
@@ -27,17 +26,31 @@ export type Product = {
   imageUrl: string
   featured: boolean
   available: boolean
+  stock: number
+  options: ProductOption[]
+}
+
+export type ProductOption = {
+  id: number
+  group: string
+  name: string
+  additionalPrice: number
+  required: boolean
 }
 
 export type OrderRequestItem = {
   productId: string
   quantity: number
+  optionIds?: number[]
 }
+
+export type CustomerBlock = 'BLOQUE_A' | 'BLOQUE_B'
 
 export type PlaceOrderRequest = {
   items: OrderRequestItem[]
   serviceMode: 'COMER_AQUI' | 'LLEVAR'
   paymentMethod: PaymentMethod
+  bloque: CustomerBlock
   totalAmount: number
 }
 
@@ -51,6 +64,7 @@ export type CustomerOrder = {
     unitPrice: number
     quantity: number
     subtotal: number
+    options: string[]
   }[]
   total: number
   createdAt: string
@@ -62,20 +76,53 @@ export type CustomerOrderTracking = {
   paymentStatus: string | null
 }
 
+export type CustomerOrderHistory = {
+  id: string
+  ticket: string
+  status: OrderStatus
+  block: string
+  createdAt: string
+  total: number
+  items: {
+    name: string
+    quantity: number
+    unitPrice: number
+    subtotal: number
+    options: string[]
+  }[]
+}
+
 export type MenuCategory = {
   id: number
   name: string
+  productCount: number
 }
 
 export type MenuProduct = Product & {
   categoryId: number
 }
 
+export type MenuProductPage = {
+  content: MenuProduct[]
+  page: number
+  size: number
+  totalElements: number
+  totalPages: number
+}
+
 export type MenuProductRequest = {
   name: string
   categoryId: number
+  description: string
   price: number
   featured: boolean
+}
+
+export type InventoryProduct = {
+  productId: string
+  productName: string
+  stock: number
+  available: boolean
 }
 
 export type OrderStatus =

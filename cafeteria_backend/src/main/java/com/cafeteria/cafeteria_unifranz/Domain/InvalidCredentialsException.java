@@ -1,4 +1,4 @@
-package com.cafeteria.cafeteria_unifranz.Domain;
+package com.cafeteria.cafeteria_unifranz.domain;
 
 public class InvalidCredentialsException extends RuntimeException {
 

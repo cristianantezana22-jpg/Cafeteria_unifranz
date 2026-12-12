@@ -1,5 +1,6 @@
-package com.cafeteria.cafeteria_unifranz.Domain;
+package com.cafeteria.cafeteria_unifranz.domain;
 
+import java.util.List;
 import java.util.Optional;
 
 public interface UsuarioRepository {
@@ -9,4 +10,10 @@ public interface UsuarioRepository {
     boolean existsByEmail(String email);
 
     Usuario save(Usuario usuario);
+
+    List<Usuario> findAll();
+
+    Optional<Usuario> findById(Integer id);
+
+    void deleteById(Integer id);
 }

@@ -6,6 +6,8 @@ import {
 } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
 
+import { Link } from '@tanstack/react-router'
+
 import appCss from '../../styles.css?url'
 
 export const Route = createRootRoute({
@@ -29,12 +31,24 @@ export const Route = createRootRoute({
       },
     ],
   }),
+  notFoundComponent: NotFoundPage,
   component: RootComponent,
   shellComponent: RootDocument,
 })
 
 function RootComponent() {
   return <Outlet />
+}
+
+function NotFoundPage() {
+  return (
+    <main className="not-found-page">
+      <p className="not-found-code">404</p>
+      <h1>Esta página no existe</h1>
+      <p>La dirección puede haber cambiado o no estar disponible.</p>
+      <Link to="/">Volver al inicio</Link>
+    </main>
+  )
 }
 
 function RootDocument({ children }: { children: ReactNode }) {

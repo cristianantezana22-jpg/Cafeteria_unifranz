@@ -1,15 +1,18 @@
 import type {
   CustomerOrder,
+  CustomerOrderHistory,
+  CustomerBlock,
   CustomerOrderTracking,
   CustomerSession,
   Category,
   CashierOrder,
   CashierProfile,
   MenuCategory,
+  MenuProductPage,
   MenuProduct,
   MenuProductRequest,
+  InventoryProduct,
   OrderStatus,
-  OrderRequestItem,
   PlaceOrderRequest,
   Product,
   ProductAvailability,
@@ -17,15 +20,15 @@ import type {
 
 export interface CafeteriaGateway {
   login: (email: string, password: string) => Promise<CustomerSession>
-  loginKiosk: () => Promise<CustomerSession>
+  loginWithGoogle: (credential: string) => Promise<CustomerSession>
   register: (
     name: string,
     email: string,
     password: string,
   ) => Promise<CustomerSession>
-  getProducts: (token?: string) => Promise<Product[]>
-  getCategories: (token?: string) => Promise<Category[]>
-  getFeaturedProducts: (token?: string) => Promise<Product[]>
+  getProducts: (token?: string, bloque?: CustomerBlock) => Promise<Product[]>
+  getCategories: (token?: string, bloque?: CustomerBlock) => Promise<Category[]>
+  getFeaturedProducts: (token: string | undefined, bloque: CustomerBlock) => Promise<Product[]>
   getCashierOrders: (token: string) => Promise<CashierOrder[]>
   getCashierProfile: (token: string) => Promise<CashierProfile>
   updateOrderStatus: (
@@ -33,8 +36,18 @@ export interface CafeteriaGateway {
     orderId: number,
     status: OrderStatus,
   ) => Promise<CashierOrder>
-  confirmCashPayment: (token: string, orderId: number) => Promise<CashierOrder>
-  getMenuProducts: (token: string) => Promise<MenuProduct[]>
+  getMenuProducts: (
+    token: string,
+    page: number,
+    search: string,
+    categoryId: number | null,
+  ) => Promise<MenuProductPage>
+  adjustInventory: (
+    token: string,
+    productId: string,
+    stock: number,
+    reason: string,
+  ) => Promise<InventoryProduct>
   getMenuCategories: (token: string) => Promise<MenuCategory[]>
   createMenuProduct: (
     token: string,
@@ -54,10 +67,11 @@ export interface CafeteriaGateway {
   ) => Promise<ProductAvailability>
   placeOrder: (
     token: string | undefined,
-    request: PlaceOrderRequest | OrderRequestItem[],
+    request: PlaceOrderRequest,
   ) => Promise<CustomerOrder>
   getCustomerOrderStatus: (
     token: string,
     orderId: string,
   ) => Promise<CustomerOrderTracking>
+  getCustomerOrderHistory: (token: string) => Promise<CustomerOrderHistory[]>
 }

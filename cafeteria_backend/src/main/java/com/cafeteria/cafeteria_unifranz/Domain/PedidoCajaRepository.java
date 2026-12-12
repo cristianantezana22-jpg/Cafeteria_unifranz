@@ -1,4 +1,4 @@
-package com.cafeteria.cafeteria_unifranz.Domain;
+package com.cafeteria.cafeteria_unifranz.domain;
 
 import java.util.List;
 import java.util.Optional;
@@ -10,8 +10,6 @@ public interface PedidoCajaRepository {
     Optional<PedidoCaja> buscarPorId(Integer id);
 
     void cambiarEstado(Integer pedidoId, EstadoPedido anterior, EstadoPedido nuevo, Integer usuarioId, String usuarioEmail);
-
-    boolean confirmarPagoEfectivo(Integer pedidoId, String usuarioEmail);
 
     Optional<Integer> bloqueDeCajero(Integer usuarioId);
 }
